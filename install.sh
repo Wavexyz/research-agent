@@ -156,8 +156,18 @@ trap '[ -n "$CLEANUP" ] && rm -rf "$CLEANUP"' EXIT
 [ -f "$SRC/install.sh" ] || { err "Could not find the repo contents at $SRC"; exit 1; }
 
 NEXT_STEPS=""
+FAILED=""
 note() { NEXT_STEPS="$NEXT_STEPS
   - $*"; }
+
+LOG="$(mktemp 2>/dev/null || mktemp -t research-agent-log)"
+run() { # run "<description>" cmd args... ; shows the tool's own error on failure
+  local desc="$1"; shift
+  if "$@" >"$LOG" 2>&1; then return 0; fi
+  err "$desc failed:"
+  sed 's/^/    /' "$LOG" | tail -15 >&2
+  return 1
+}
 
 mcp_prompt() { # mcp_prompt "<tool label>" "<server>"
   ask "  $1 has no $2 MCP server. Add it now?" y
@@ -171,11 +181,9 @@ install_claude() {
   if claude plugin marketplace list 2>/dev/null | grep -q "research-agent"; then
     claude plugin marketplace remove research-agent >/dev/null 2>&1 || true
   fi
-  claude plugin marketplace add "$mp_src" >/dev/null
-  if claude plugin list 2>/dev/null | grep -q "research-agent@research-agent"; then
-    claude plugin update research-agent@research-agent >/dev/null 2>&1 || true
-  else
-    claude plugin install research-agent@research-agent >/dev/null
+  run "Adding the research-agent marketplace" claude plugin marketplace add "$mp_src" || return 1
+  if ! claude plugin install research-agent@research-agent >"$LOG" 2>&1; then
+    run "Installing the research-agent plugin" claude plugin update research-agent@research-agent || return 1
   fi
   ok "Plugin research-agent installed (skill + research-agent, research-verifier, research-judge agents)"
 
@@ -183,11 +191,11 @@ install_claude() {
     local list; list="$(claude mcp list 2>/dev/null || true)"
     if echo "$list" | grep -qi "parallel"; then ok "Parallel MCP found"
     elif mcp_prompt "Claude Code" "Parallel"; then
-      claude mcp add --scope user --transport http parallel "$PARALLEL_URL" >/dev/null && ok "Parallel MCP added"
+      run "Adding Parallel" claude mcp add --scope user --transport http parallel "$PARALLEL_URL" && ok "Parallel MCP added"
     else warn "Skipped Parallel (required for research)"; fi
     if echo "$list" | grep -qi "treg"; then ok "Treg MCP found"
     elif mcp_prompt "Claude Code" "Treg"; then
-      claude mcp add --scope user --transport http treg "$TREG_URL" >/dev/null && ok "Treg MCP added"
+      run "Adding Treg" claude mcp add --scope user --transport http treg "$TREG_URL" && ok "Treg MCP added"
       note "Claude Code: start 'claude', run /mcp → treg → Authenticate (one-time sign-in)."
     else warn "Skipped Treg"; fi
   fi
@@ -198,10 +206,10 @@ install_claude() {
 install_codex() {
   step "Codex"
   local home="${CODEX_HOME:-$HOME/.codex}"
-  mkdir -p "$home/skills" "$home/agents"
+  mkdir -p "$home/skills" "$home/agents" || return 1
   rm -rf "$home/skills/research-agent"
-  cp -R "$SRC/codex/skills/research-agent" "$home/skills/research-agent"
-  cp "$SRC/codex/agents/"*.toml "$home/agents/"
+  run "Copying the Codex skill" cp -R "$SRC/codex/skills/research-agent" "$home/skills/research-agent" || return 1
+  run "Copying the Codex agents" cp "$SRC/codex/agents/research_verifier.toml" "$SRC/codex/agents/research_judge.toml" "$home/agents/" || return 1
   ok "Skill installed to $home/skills/research-agent"
   ok "Agents installed to $home/agents (research_verifier, research_judge)"
 
@@ -209,13 +217,13 @@ install_codex() {
     local list; list="$(codex mcp list 2>/dev/null || true)"
     if echo "$list" | grep -qi "parallel"; then ok "Parallel MCP found"
     elif mcp_prompt "Codex" "Parallel"; then
-      codex mcp add parallel --url "$PARALLEL_URL" >/dev/null && ok "Parallel MCP added"
+      run "Adding Parallel" codex mcp add parallel --url "$PARALLEL_URL" && ok "Parallel MCP added"
     else warn "Skipped Parallel (required for research)"; fi
     if echo "$list" | grep -qi "treg"; then ok "Treg MCP found"
     elif mcp_prompt "Codex" "Treg"; then
       say "  A browser window opens for the Treg sign-in…"
       if codex mcp add treg --url "$TREG_URL" < "${TTY:-/dev/null}"; then ok "Treg MCP added"
-      else warn "Treg added but sign-in did not finish. Run: codex mcp login treg"; fi
+      else warn "Treg sign-in did not finish. Run: codex mcp login treg"; fi
     else warn "Skipped Treg"; fi
   fi
   note "Codex: start 'codex' and type \$research-agent <question> (or just ask for deep research)."
@@ -224,20 +232,20 @@ install_codex() {
 # ---------- Antigravity ----------
 install_antigravity() {
   step "Antigravity"
-  agy plugin install "$SRC/antigravity" >/dev/null
+  run "Installing the Antigravity plugin" agy plugin install "$SRC/antigravity" || return 1
   mkdir -p "$HOME/.gemini/config/agents"
-  cp "$SRC/antigravity/agents/research-agent.md" "$HOME/.gemini/config/agents/research-agent.md"
+  cp "$SRC/antigravity/agents/research-agent.md" "$HOME/.gemini/config/agents/research-agent.md" || return 1
   ok "Plugin research-agent installed (skill + 3 agents); main agent added to Custom Agents"
 
   if [ "$SKIP_MCP" = 0 ]; then
     local list; list="$(agy mcp list 2>/dev/null || true; agy plugin list 2>/dev/null || true)"
     if echo "$list" | grep -qi "parallel"; then ok "Parallel found"
     elif mcp_prompt "Antigravity" "Parallel"; then
-      agy mcp add -t http parallel "$PARALLEL_URL" >/dev/null && ok "Parallel MCP added"
+      run "Adding Parallel" agy mcp add -t http parallel "$PARALLEL_URL" && ok "Parallel MCP added"
     else warn "Skipped Parallel (required for research)"; fi
     if echo "$list" | grep -qi "treg"; then ok "Treg MCP found"
     elif mcp_prompt "Antigravity" "Treg"; then
-      agy mcp add -t http treg "$TREG_URL" >/dev/null && ok "Treg MCP added"
+      run "Adding Treg" agy mcp add -t http treg "$TREG_URL" && ok "Treg MCP added"
       note "Antigravity: open Plugins → MCP Servers → treg → Authenticate (one-time sign-in)."
     else warn "Skipped Treg"; fi
   fi
@@ -247,25 +255,37 @@ install_antigravity() {
 # ---------- Hermes ----------
 install_hermes() {
   step "Hermes Agent"
-  local force=""
-  if hermes profile list 2>/dev/null | grep -q "research-agent"; then force="--force"; fi
-  hermes profile install "$SRC/hermes" -y $force >/dev/null
-  ok "Profile research-agent installed"
-  note "Hermes: add your Parallel key with 'hermes -p research-agent config env-path' (PARALLEL_API_KEY), pick a model with 'hermes -p research-agent model', then sign in to Treg with 'hermes -p research-agent mcp test treg'."
-  note "Hermes: run 'hermes -p research-agent'."
+  local name="${RESEARCH_AGENT_HERMES_PROFILE:-research-agent}" force=""
+  if hermes profile show "$name" >/dev/null 2>&1; then
+    if ask "  A Hermes profile '$name' already exists. Update it? (keeps .env, memory, sessions; replaces SOUL.md, config.yaml, skills)" y; then
+      force="--force"
+    else
+      warn "Left the existing '$name' profile unchanged"; return 0
+    fi
+  fi
+  run "Installing the Hermes profile" hermes profile install "$SRC/hermes" --name "$name" -y $force || return 1
+  ok "Profile $name installed"
+  note "Hermes: pick a model with 'hermes -p $name model', add PARALLEL_API_KEY to the file shown by 'hermes -p $name config env-path' (optional), and sign in to Treg with 'hermes -p $name mcp test treg'."
+  note "Hermes: run 'hermes -p $name'."
 }
 
 for t in $SELECTED; do
   case "$t" in
-    claude) install_claude || err "Claude Code install failed" ;;
-    codex) install_codex || err "Codex install failed" ;;
-    antigravity) install_antigravity || err "Antigravity install failed" ;;
-    hermes) install_hermes || err "Hermes install failed" ;;
+    claude) install_claude || FAILED="$FAILED Claude-Code" ;;
+    codex) install_codex || FAILED="$FAILED Codex" ;;
+    antigravity) install_antigravity || FAILED="$FAILED Antigravity" ;;
+    hermes) install_hermes || FAILED="$FAILED Hermes" ;;
   esac
 done
+rm -f "$LOG"
 
-step "Done. Next steps:"
+if [ -n "$FAILED" ]; then
+  step "Finished with errors"
+  err "Not installed:$FAILED (see the messages above)"
+fi
+step "Next steps:"
 printf '%s\n' "$NEXT_STEPS"
 say ""
 say "Ask something like: ${B}Deep-research the current state of open-source browser agents${N}"
 say "Outputs are written to research/<topic>/ in your working directory (plan, ledger, report, judge)."
+[ -z "$FAILED" ]

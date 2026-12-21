@@ -1,0 +1,51 @@
+# Research Agent profile config.
+# No model is pinned: pick yours with `hermes -p research-agent model`.
+
+toolsets:
+  - hermes-cli
+agent:
+  max_turns: 90
+  reasoning_effort: medium
+  tool_use_enforcement: auto
+web:
+  backend: parallel
+  search_backend: parallel
+  extract_backend: parallel
+delegation:
+  inherit_mcp_toolsets: true
+  child_timeout_seconds: 600
+  max_concurrent_children: 4
+  max_spawn_depth: 1
+security:
+  redact_secrets: true
+approvals:
+  mode: smart
+compression:
+  enabled: true
+  threshold: 0.7
+  target_ratio: 0.2
+terminal:
+  backend: local
+  cwd: .
+  timeout: 180
+mcp_servers:
+  parallel:
+    url: https://mcp.parallel.ai/mcp
+    enabled: true
+  treg:
+    url: https://treg.to/mcp/
+    auth: oauth
+    enabled: true
+    timeout: 180
+    connect_timeout: 60
+platform_toolsets:
+  cli:
+    - clarify
+    - code_execution
+    - delegation
+    - file
+    - memory
+    - skills
+    - terminal
+    - todo
+    - web

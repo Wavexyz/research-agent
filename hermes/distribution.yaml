@@ -1,0 +1,21 @@
+name: research-agent
+version: 1.0.0
+description: >-
+  Plan-first deep research agent: Parallel + Treg research stack, a parallel verifier
+  subagent fleet that cuts unsupported claims, gap-driven re-search loops, and a
+  cross-provider judge gate before anything ships.
+hermes_requires: ">=1.0.0"
+author: "Dan Berbec (Ordio Labs)"
+license: MIT
+homepage: https://github.com/Wavexyz/research-agent
+env_requires:
+  - name: PARALLEL_API_KEY
+    description: "Parallel API key for web_search / web_extract (https://platform.parallel.ai). The Parallel MCP server also works without a key at lower rate limits."
+    required: false
+distribution_owned:
+  - distribution.yaml
+  - SOUL.md
+  - config.yaml
+  - .env.template
+  - skills
+  - README.md
