@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "research-agent",
+  "displayName": "Research Agent",
+  "version": "1.0.1",
+  "logo": "assets/logo.svg",
+  "description": "Plan-first deep research on Parallel and Treg: verifier subagents cut unsupported claims, a Gemini Pro judge gates the final report.",
+  "suggestedPrompts": [
+    "Deep-research the current state of open-source browser agents and which ones teams actually ship",
+    "Research the competitive landscape for AI meeting notetakers and verify every pricing claim",
+    "What do practitioners say in the last 30 days about running LLM evals in production?"
+  ],
+  "author": {
+    "name": "Dan Berbec (Ordio Labs)"
+  },
+  "license": "MIT",
+  "keywords": [
+    "research",
+    "deep-research",
+    "verification",
+    "parallel",
+    "treg",
+    "judge"
+  ],
+  "homepage": "https://github.com/Wavexyz/research-agent",
+  "repository": "https://github.com/Wavexyz/research-agent"
+}

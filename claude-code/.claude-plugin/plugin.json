@@ -1,0 +1,19 @@
+{
+  "name": "research-agent",
+  "version": "1.0.1",
+  "description": "Plan-first deep research on Parallel and Treg: verifier subagents cut unsupported claims, an Opus judge subagent gates the final report.",
+  "author": {
+    "name": "Dan Berbec (Ordio Labs)"
+  },
+  "license": "MIT",
+  "keywords": [
+    "research",
+    "deep-research",
+    "verification",
+    "parallel",
+    "treg",
+    "judge"
+  ],
+  "homepage": "https://github.com/Wavexyz/research-agent",
+  "repository": "https://github.com/Wavexyz/research-agent"
+}
