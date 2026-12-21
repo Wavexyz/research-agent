@@ -235,7 +235,7 @@ def normalize_verdict(
             "model": judge_model,
             "primary_provider": primary_provider or "unknown",
             "primary_model": primary_model or "unknown",
-            "cross_provider_verified": not same_family(primary_provider, judge_provider),
+            "cross_provider_verified": bool(primary_provider) and not same_family(primary_provider, judge_provider),
         },
     }
 
@@ -246,6 +246,7 @@ def main() -> int:
     ap.add_argument("--plan", default="", help="Optional path to plan.md")
     ap.add_argument("--ledger", default="", help="Optional path to verified-ledger.md")
     ap.add_argument("--out", default="", help="Optional path to write JSON verdict")
+    ap.add_argument("--primary-provider", default="", help="Provider the research agent itself runs on (e.g. anthropic). Defaults to the profile config.yaml model.provider.")
     ap.add_argument("--provider", default="", help="Explicit judge provider override (must differ from primary)")
     ap.add_argument("--model", default="", help="Explicit judge model override (required if --provider is custom)")
     ap.add_argument("--threshold", type=float, default=8.0, help="Pass score threshold (default: 8.0)")
@@ -266,6 +267,21 @@ def main() -> int:
     ledger_text = Path(args.ledger).expanduser().read_text(encoding="utf-8", errors="replace") if args.ledger and Path(args.ledger).expanduser().is_file() else ""
 
     primary_provider, primary_model = detect_primary_provider()
+    if args.primary_provider:
+        primary_provider = args.primary_provider.strip()
+    if not primary_provider and not args.allow_same_provider:
+        print(
+            json.dumps(
+                {
+                    "error": (
+                        "Cannot tell which provider the research agent runs on (no model.provider in this "
+                        "profile's config.yaml). Re-run with --primary-provider <provider>, e.g. anthropic."
+                    )
+                }
+            ),
+            file=sys.stderr,
+        )
+        return 1
 
     candidates: list[tuple[str, str]] = []
     if args.provider:
