@@ -1,5 +1,5 @@
 name: research-agent
-version: 1.0.0
+version: 1.1.0
 description: >-
   Plan-first deep research agent: Parallel + Treg research stack, a parallel verifier
   subagent fleet that cuts unsupported claims, gap-driven re-search loops, and a

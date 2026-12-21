@@ -8,6 +8,7 @@ claude plugin marketplace add Wavexyz/research-agent
 claude plugin install research-agent@research-agent
 claude mcp add --scope user --transport http parallel https://mcp.parallel.ai/mcp
 claude mcp add --scope user --transport http treg https://treg.to/mcp/   # then /mcp → treg → Authenticate
+claude mcp add --scope user --transport http deepwiki https://mcp.deepwiki.com/mcp   # optional: GitHub repo research
 ```
 
 If you already use the Parallel Search connector on claude.ai, Claude Code picks it up and you can

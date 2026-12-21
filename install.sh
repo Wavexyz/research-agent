@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Research Agent installer
 # Detects Claude Code, Codex, Antigravity and Hermes, asks where to install,
-# installs the agent, and offers to connect the Parallel + Treg MCP servers.
+# installs the agent, and offers to connect the Parallel + Treg MCP servers
+# (plus the optional DeepWiki server for GitHub repo research).
 #
 #   curl -fsSL https://raw.githubusercontent.com/Wavexyz/research-agent/main/install.sh | bash
 #
@@ -25,6 +26,7 @@ SKIP_MCP=0
 
 PARALLEL_URL="https://mcp.parallel.ai/mcp"
 TREG_URL="https://treg.to/mcp/"
+DEEPWIKI_URL="https://mcp.deepwiki.com/mcp"
 
 # ---------- output helpers ----------
 if [ -t 1 ]; then
@@ -173,6 +175,10 @@ mcp_prompt() { # mcp_prompt "<tool label>" "<server>"
   ask "  $1 has no $2 MCP server. Add it now?" y
 }
 
+deepwiki_prompt() { # deepwiki_prompt "<tool label>"
+  ask "  Optional: add DeepWiki (free, no sign-in) so $1 can research GitHub repos?" y
+}
+
 # ---------- Claude Code ----------
 install_claude() {
   step "Claude Code"
@@ -198,6 +204,10 @@ install_claude() {
       run "Adding Treg" claude mcp add --scope user --transport http treg "$TREG_URL" && ok "Treg MCP added"
       note "Claude Code: start 'claude', run /mcp → treg → Authenticate (one-time sign-in)."
     else warn "Skipped Treg"; fi
+    if echo "$list" | grep -qi "deepwiki"; then ok "DeepWiki MCP found (optional)"
+    elif deepwiki_prompt "Claude Code"; then
+      run "Adding DeepWiki" claude mcp add --scope user --transport http deepwiki "$DEEPWIKI_URL" && ok "DeepWiki MCP added"
+    else say "  ${D}-$N Skipped DeepWiki (optional)"; fi
   fi
   note "Claude Code: run 'claude --agent research-agent:research-agent', or type /research-agent:research-agent <question> in any session."
 }
@@ -225,6 +235,10 @@ install_codex() {
       if codex mcp add treg --url "$TREG_URL" < "${TTY:-/dev/null}"; then ok "Treg MCP added"
       else warn "Treg sign-in did not finish. Run: codex mcp login treg"; fi
     else warn "Skipped Treg"; fi
+    if echo "$list" | grep -qi "deepwiki"; then ok "DeepWiki MCP found (optional)"
+    elif deepwiki_prompt "Codex"; then
+      run "Adding DeepWiki" codex mcp add deepwiki --url "$DEEPWIKI_URL" && ok "DeepWiki MCP added"
+    else say "  ${D}-$N Skipped DeepWiki (optional)"; fi
   fi
   note "Codex: start 'codex' and type \$research-agent <question> (or just ask for deep research)."
 }
@@ -248,6 +262,10 @@ install_antigravity() {
       run "Adding Treg" agy mcp add -t http treg "$TREG_URL" && ok "Treg MCP added"
       note "Antigravity: open Plugins → MCP Servers → treg → Authenticate (one-time sign-in)."
     else warn "Skipped Treg"; fi
+    if echo "$list" | grep -qi "deepwiki"; then ok "DeepWiki MCP found (optional)"
+    elif deepwiki_prompt "Antigravity"; then
+      run "Adding DeepWiki" agy mcp add -t http deepwiki "$DEEPWIKI_URL" && ok "DeepWiki MCP added"
+    else say "  ${D}-$N Skipped DeepWiki (optional)"; fi
   fi
   note "Antigravity: restart the app, then pick 'research-agent' in the agent selector or type /research-agent <question>."
 }

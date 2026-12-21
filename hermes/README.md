@@ -14,6 +14,7 @@ hermes -p research-agent
 - **Web research:** Hermes' built-in `web_search` / `web_extract` pinned to Parallel (set
   `PARALLEL_API_KEY` in the profile `.env`), plus the keyless Parallel MCP server.
 - **Data:** the Treg MCP server (OAuth).
+- **GitHub repos (optional):** the DeepWiki MCP server, already in the profile config (free, no sign-in).
 - **Verifiers:** `delegate_task` batches with a JSON output schema.
 - **Judge:** `skills/research/research-agent/scripts/judge_report.py` calls a different
   provider than the profile's own model (Anthropic, xAI, Google, OpenAI Codex or OpenRouter,

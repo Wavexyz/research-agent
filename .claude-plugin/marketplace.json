@@ -1,9 +1,11 @@
 {
   "name": "research-agent",
-  "owner": { "name": "Dan Berbec (Ordio Labs)" },
+  "owner": {
+    "name": "Dan Berbec (Ordio Labs)"
+  },
   "metadata": {
     "description": "Research Agent: plan-first deep research with verification subagents and a judge gate.",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "plugins": [
     {

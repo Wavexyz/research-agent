@@ -36,6 +36,10 @@ agree to a degraded run (Parallel missing = no research; Treg missing = no struc
 
 Do not use the built-in web search for research claims; use Parallel.
 
+**Optional:** DeepWiki (`read_wiki_structure`, `read_wiki_contents`, `ask_wiki_question`) for
+questions about specific public GitHub repos. If a track needs it and it is missing, mention once
+how to add it (`codex mcp add deepwiki --url https://mcp.deepwiki.com/mcp`) and continue with Parallel.
+
 Get today's date (`date +%F`). All recency windows use it.
 
 ## 2. Workspace

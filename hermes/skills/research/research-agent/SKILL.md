@@ -30,6 +30,10 @@ report must trace to a source that was actually opened. Unsupported claims are c
 If Treg tools are missing, tell the user to run `hermes -p research-agent mcp test treg` to sign
 in, and continue without Treg only if they agree. Get today's date (`date +%F`) for recency windows.
 
+**Optional:** DeepWiki (`read_wiki_structure`, `read_wiki_contents`, `ask_wiki_question`) for
+questions about specific public GitHub repos. If a track needs it and it is missing, mention once
+how to add it (`hermes -p research-agent mcp add deepwiki --url https://mcp.deepwiki.com/mcp`) and continue with Parallel.
+
 ## 2. Workspace
 
 Pick a short kebab-case `<slug>`. Store state under `research/<slug>/` in the working directory:

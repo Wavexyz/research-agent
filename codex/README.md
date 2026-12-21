@@ -9,6 +9,7 @@ cp -R codex/skills/research-agent ~/.codex/skills/
 cp codex/agents/*.toml ~/.codex/agents/
 codex mcp add parallel --url https://mcp.parallel.ai/mcp
 codex mcp add treg --url https://treg.to/mcp/   # opens the Treg sign-in in your browser
+codex mcp add deepwiki --url https://mcp.deepwiki.com/mcp   # optional: GitHub repo research
 ```
 
 Use it: in `codex`, type `$research-agent <question>`, or ask for deep research.

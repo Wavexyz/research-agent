@@ -14,6 +14,7 @@ It needs two MCP servers:
 - **Parallel:** install "Parallel" from the Antigravity Marketplace, or run
   `agy mcp add -t http parallel https://mcp.parallel.ai/mcp`.
 - **Treg:** `agy mcp add -t http treg https://treg.to/mcp/`, then Plugins → MCP Servers → treg → Authenticate.
+- **DeepWiki** (optional, for GitHub repo research): `agy mcp add -t http deepwiki https://mcp.deepwiki.com/mcp`.
 
 Use it: restart Antigravity, then pick **research-agent** in the agent selector, or type
 `/research-agent <question>`. Outputs land in `research/<slug>/` in the current workspace.

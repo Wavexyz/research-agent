@@ -38,6 +38,9 @@ mcp_servers:
     enabled: true
     timeout: 180
     connect_timeout: 60
+  deepwiki:
+    url: https://mcp.deepwiki.com/mcp
+    enabled: true
 platform_toolsets:
   cli:
     - clarify

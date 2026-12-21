@@ -33,6 +33,10 @@ degraded run (Parallel missing = no research; Treg missing = no structured/socia
 
 Get today's date (from the environment or `date` command). All recency windows use it.
 
+**Optional:** DeepWiki (`read_wiki_structure`, `read_wiki_contents`, `ask_wiki_question`) for
+questions about specific public GitHub repos. If a track needs it and it is missing, mention once
+how to add it (`agy mcp add -t http deepwiki https://mcp.deepwiki.com/mcp`) and continue with Parallel.
+
 ## 2. Workspace
 
 Pick a short kebab-case `<slug>`. Store state under `research/<slug>/` in the current

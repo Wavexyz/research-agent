@@ -15,7 +15,7 @@ The installer:
 1. Detects which of Claude Code, Codex, Antigravity and Hermes you have.
 2. Asks where to install it (one, several, or all).
 3. Installs the agent into each one.
-4. Checks for the Parallel and Treg MCP servers and offers to add any that are missing.
+4. Checks for the Parallel and Treg MCP servers and offers to add any that are missing, plus the optional DeepWiki server for GitHub research.
 5. Prints the next steps for each tool (usually one sign-in for Treg).
 
 Skip the menu with `--all` or `--only claude,codex,antigravity,hermes`. Run with `--help` for every option.
@@ -26,6 +26,10 @@ You need two MCP servers. The installer offers to add both.
 
 - **[Parallel](https://parallel.ai)**: web search and page fetching. Free with no account: `https://mcp.parallel.ai/mcp`.
 - **[Treg](https://treg.to)**: 4,400+ data APIs (SEO, people and company lookups, Reddit/X, scraping) through one account: `https://treg.to/mcp/`. Paid per call from a prepaid balance; new accounts get $1 of credit. Searching the catalog and checking prices is free.
+
+Optional:
+
+- **[DeepWiki](https://deepwiki.com)**: answers questions about public GitHub repositories (architecture, APIs, config options). Free, no sign-in: `https://mcp.deepwiki.com/mcp`. The agent uses it only when a question is about a specific repo, and still confirms each claim against the repo itself.
 
 ## Use it
 
@@ -77,6 +81,7 @@ If you'd rather not run the script:
   claude plugin install research-agent@research-agent
   claude mcp add --scope user --transport http parallel https://mcp.parallel.ai/mcp
   claude mcp add --scope user --transport http treg https://treg.to/mcp/   # then /mcp → treg → Authenticate
+  claude mcp add --scope user --transport http deepwiki https://mcp.deepwiki.com/mcp   # optional
   ```
 - **Codex**
   ```bash
@@ -84,6 +89,7 @@ If you'd rather not run the script:
   cp -R codex/skills/research-agent ~/.codex/skills/ && cp codex/agents/*.toml ~/.codex/agents/
   codex mcp add parallel --url https://mcp.parallel.ai/mcp
   codex mcp add treg --url https://treg.to/mcp/      # opens the Treg sign-in
+  codex mcp add deepwiki --url https://mcp.deepwiki.com/mcp   # optional
   ```
 - **Antigravity**
   ```bash
@@ -91,13 +97,14 @@ If you'd rather not run the script:
   agy plugin install ./antigravity
   agy mcp add -t http parallel https://mcp.parallel.ai/mcp   # or install "Parallel" from the Marketplace
   agy mcp add -t http treg https://treg.to/mcp/              # then Plugins → MCP Servers → treg → Authenticate
+  agy mcp add -t http deepwiki https://mcp.deepwiki.com/mcp  # optional
   ```
 - **Hermes**
   ```bash
   git clone https://github.com/Wavexyz/research-agent && cd research-agent
   hermes profile install ./hermes -y
   hermes -p research-agent model          # pick a model
-  hermes -p research-agent mcp test treg  # sign in to Treg
+  hermes -p research-agent mcp test treg  # sign in to Treg (DeepWiki is already in the profile config)
   ```
 
 ## Repository layout
