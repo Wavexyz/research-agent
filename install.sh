@@ -94,7 +94,7 @@ bin_for() {
 has() { command -v "$(bin_for "$1")" >/dev/null 2>&1; }
 
 say "${B}Research Agent installer${N}"
-say "${D}Plan-first deep research with verifier subagents and a judge gate. Repo: github.com/$REPO${N}"
+say "${D}Deep research that checks its claims before you see them. Repo: github.com/$REPO${N}"
 
 step "1. Detecting AI tools"
 FOUND=""
@@ -275,13 +275,15 @@ install_hermes() {
   step "Hermes Agent"
   local name="${RESEARCH_AGENT_HERMES_PROFILE:-research-agent}" force=""
   if hermes profile show "$name" >/dev/null 2>&1; then
-    if ask "  A Hermes profile '$name' already exists. Update it? (keeps .env, memory, sessions; replaces SOUL.md, config.yaml, skills)" y; then
+    if ask "  A Hermes profile '$name' already exists. Update it? (keeps .env, memory, sessions; replaces SOUL.md, config.yaml including the model choice, and the research skill)" y; then
       force="--force"
     else
       warn "Left the existing '$name' profile unchanged"; return 0
     fi
   fi
   run "Installing the Hermes profile" hermes profile install "$SRC/hermes" --name "$name" -y $force || return 1
+  # Also makes a running gateway load the plugin; without it reports are not delivered.
+  run "Enabling the checked-report plugin" hermes -p "$name" plugins enable checked-report || return 1
   ok "Profile $name installed"
   note "Hermes: pick a model with 'hermes -p $name model', add PARALLEL_API_KEY to the file shown by 'hermes -p $name config env-path' (optional), and sign in to Treg with 'hermes -p $name mcp test treg'."
   note "Hermes: run 'hermes -p $name'."
@@ -305,5 +307,5 @@ step "Next steps:"
 printf '%s\n' "$NEXT_STEPS"
 say ""
 say "Ask something like: ${B}Deep-research the current state of open-source browser agents${N}"
-say "Outputs are written to research/<topic>/ in your working directory (plan, ledger, report, judge)."
+say "Working files: research/<topic>/ in your current folder (Hermes: workspace/<topic>/ in the profile folder)."
 [ -z "$FAILED" ]

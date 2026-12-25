@@ -1,8 +1,13 @@
 # Research Agent
 
-**Plan-first deep research for your AI coding agent.** It searches the web with Parallel, pulls structured data from Treg, checks every claim against the source it came from, cuts what it can't verify, re-searches the gaps, and only hands you the report after an independent judge passes it.
+**Deep research for your AI agent.** It searches the web with Parallel, pulls structured data from Treg, and checks its claims against the sources they came from before you see the report.
 
 Works in **Claude Code**, **Codex**, **Google Antigravity** and **Hermes Agent**.
+
+There are two versions:
+
+- **Hermes: 2.1, the newest.** Saves every page it reads, has a second model compare each linked sentence with the saved page, and sends you that exact checked text. See [hermes/README.md](hermes/README.md).
+- **Claude Code, Codex and Antigravity: 1.x.** Plan first, then verifier subagents, then a judge. Version 2 relies on Hermes features and has not been ported.
 
 ## Install
 
@@ -40,7 +45,7 @@ Optional:
 
 Example: *"Deep-research the competitive landscape for AI meeting notetakers and verify every pricing claim."*
 
-Each run writes its working files to `research/<topic>/` in your current folder:
+In Claude Code, Codex and Antigravity, each run writes its working files to `research/<topic>/` in your current folder:
 
 - `plan.md`: the question, research tracks, tool plan and budget.
 - `raw/`: condensed findings from each research pass.
@@ -50,7 +55,19 @@ Each run writes its working files to `research/<topic>/` in your current folder:
 - `report.md`: the final brief, written only from the ledger.
 - `judge/`: the judge's scorecard for each round.
 
+In Hermes, saved pages and the report are in `workspace/<topic>/` inside the profile folder.
+
 ## How it works
+
+### Hermes (2.1)
+
+1. **Gather:** runs all searches and page loads in parallel and saves the full pages.
+2. **Draft:** writes the answer first, in plain English, with the source linked in the sentence it supports.
+3. **Check:** a model from another provider compares every linked sentence with the saved page, and reviews the report as a skeptical reader.
+4. **Fix:** corrects what was flagged and re-checks the changed lines.
+5. **Deliver:** a small plugin sends the checked text itself. If a page could not be opened, the report says so.
+
+### Claude Code, Codex and Antigravity (1.x)
 
 1. **Plan:** writes the question, 2–5 research tracks, the cheapest tool for each, and a call and spend budget. Nothing runs before the plan exists.
 2. **Research:** runs only the planned searches and fetches, and opens the original source for every claim that matters.
@@ -64,7 +81,6 @@ Each run writes its working files to `research/<topic>/` in your current folder:
 - Claude Code: Opus subagent.
 - Codex: subagent at high reasoning effort.
 - Antigravity: Gemini Pro subagent.
-- Hermes: a different LLM provider than the profile's own model, via `judge_report.py`.
 
 **Safety rules built in:**
 - Treg is used for read-only data only. The agent never calls endpoints that post, send or change anything.
@@ -103,6 +119,7 @@ If you'd rather not run the script:
   ```bash
   git clone https://github.com/Wavexyz/research-agent && cd research-agent
   hermes profile install ./hermes -y
+  hermes -p research-agent plugins enable checked-report
   hermes -p research-agent model          # pick a model
   hermes -p research-agent mcp test treg  # sign in to Treg (DeepWiki is already in the profile config)
   ```
@@ -110,15 +127,15 @@ If you'd rather not run the script:
 ## Repository layout
 
 - `install.sh`: the installer.
-- `shared/references/`: the source of truth for the routing guide, verifier contract, judge rubric and report template. Run `scripts/sync-shared.sh` after editing to copy them into every package.
+- `shared/references/`: the source of truth for the routing guide, verifier contract, judge rubric and report template. Run `scripts/sync-shared.sh` after editing to copy them into the Claude Code, Codex and Antigravity packages.
 - `claude-code/`: Claude Code plugin (skill + 3 agents). The marketplace manifest is in `.claude-plugin/` at the repo root.
 - `codex/`: Codex skill and custom agents (`research_verifier`, `research_judge`).
 - `antigravity/`: Antigravity plugin (skill + 3 agents).
-- `hermes/`: Hermes profile distribution (persona, config, skill, cross-provider judge script).
+- `hermes/`: Hermes profile distribution (persona, config, skill with its scripts, the `checked-report` plugin, tests).
 
 ## Updating
 
-Re-run the install command. It replaces the installed files with the latest version and leaves your MCP sign-ins alone.
+Re-run the install command. It replaces the installed files with the latest version and leaves your MCP sign-ins alone. On Hermes it also resets the profile's `config.yaml`, so pick your model again.
 
 ## License
 

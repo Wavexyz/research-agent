@@ -1,9 +1,8 @@
 name: research-agent
-version: 1.1.0
+version: 2.1.0
 description: >-
-  Plan-first deep research agent: Parallel + Treg research stack, a parallel verifier
-  subagent fleet that cuts unsupported claims, gap-driven re-search loops, and a
-  cross-provider judge gate before anything ships.
+  Research agent that searches in parallel, answers in plain English with links, and checks
+  every linked sentence against the saved page with a second model before you see it.
 hermes_requires: ">=1.0.0"
 author: "Dan Berbec (Ordio Labs)"
 license: MIT
@@ -18,4 +17,5 @@ distribution_owned:
   - config.yaml
   - .env.template
   - skills
+  - plugins/checked-report
   - README.md

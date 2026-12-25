@@ -1,0 +1,5 @@
+name: checked-report
+version: 1.0.0
+description: Sends the research report exactly as it was checked, instead of a retyped copy.
+provides_hooks:
+  - transform_llm_output

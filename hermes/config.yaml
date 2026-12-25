@@ -11,6 +11,9 @@ web:
   backend: parallel
   search_backend: parallel
   extract_backend: parallel
+plugins:
+  enabled:
+    - checked-report   # sends the report exactly as it was checked
 delegation:
   inherit_mcp_toolsets: true
   child_timeout_seconds: 600
@@ -43,6 +46,7 @@ mcp_servers:
     enabled: true
 platform_toolsets:
   cli:
+    - browser
     - clarify
     - code_execution
     - delegation
@@ -52,3 +56,4 @@ platform_toolsets:
     - terminal
     - todo
     - web
+    - x_search
