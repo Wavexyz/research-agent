@@ -1,27 +1,20 @@
-# Research Agent for Antigravity
+# Research Agent for Antigravity (2.1)
 
-An Antigravity plugin: one skill and three agents. The easiest install is the one-line installer
-in the [main README](../README.md). To install manually:
+The easiest install is the one-line installer in the [main README](../README.md), which also explains how it works and what leaves your computer. To install manually:
 
 ```bash
 git clone https://github.com/Wavexyz/research-agent && cd research-agent
 agy plugin install ./antigravity
-cp antigravity/agents/research-agent.md ~/.gemini/config/agents/   # optional: also list it under Custom Agents
+mkdir -p ~/.gemini/config/agents && cp antigravity/agents/research-agent.md ~/.gemini/config/agents/   # optional: lists it under Custom Agents
 ```
 
-It needs two MCP servers:
+Use it:
 
-- **Parallel:** install "Parallel" from the Antigravity Marketplace, or run
-  `agy mcp add -t http parallel https://mcp.parallel.ai/mcp`.
-- **Treg:** `agy mcp add -t http treg https://treg.to/mcp/`, then Plugins → MCP Servers → treg → Authenticate.
-- **DeepWiki** (optional, for GitHub repo research): `agy mcp add -t http deepwiki https://mcp.deepwiki.com/mcp`.
-
-Use it: restart Antigravity, then pick **research-agent** in the agent selector, or type
-`/research-agent <question>`. Outputs land in `research/<slug>/` in the current workspace.
+- Restart Antigravity, then pick **research-agent** in the agent selector, or type `/research-agent <question>`. Allow the research command when asked.
 
 What's inside:
 
-- `skills/research-agent`: the pipeline (plan → run → verify → cut → redraft gaps → compile → judge).
+- `skills/research-agent`: the steps, reference guides and scripts.
 - `agents/research-agent.md`: the main agent you pick in the agent selector.
-- `agents/research-verifier.md`: verification subagent, one per track, run in parallel.
-- `agents/research-judge.md`: Gemini Pro judge subagent (rubric scorecard, PASS at ≥ 8.0).
+
+The files in `skills/research-agent` are built from `shared/`; edit them there and run `python3 scripts/build.py`.

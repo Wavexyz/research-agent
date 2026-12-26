@@ -1,7 +1,7 @@
 {
   "name": "research-agent",
-  "version": "1.1.0",
-  "description": "Plan-first deep research on Parallel and Treg: verifier subagents cut unsupported claims, an Opus judge subagent gates the final report.",
+  "version": "2.1.0",
+  "description": "Researches a question, answers in plain English with links, and checks every linked sentence against the page it cites with a second AI tool.",
   "author": {
     "name": "Dan Berbec (Ordio Labs)"
   },
@@ -12,7 +12,7 @@
     "verification",
     "parallel",
     "treg",
-    "judge"
+    "citations"
   ],
   "homepage": "https://github.com/Wavexyz/research-agent",
   "repository": "https://github.com/Wavexyz/research-agent"

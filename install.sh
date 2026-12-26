@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Research Agent installer
 # Detects Claude Code, Codex, Antigravity and Hermes, asks where to install,
-# installs the agent, and offers to connect the Parallel + Treg MCP servers
-# (plus the optional DeepWiki server for GitHub repo research).
+# installs the agent, and offers to connect the optional Treg and DeepWiki
+# MCP servers (extra data, GitHub repo research).
 #
 #   curl -fsSL https://raw.githubusercontent.com/Wavexyz/research-agent/main/install.sh | bash
 #
@@ -24,7 +24,6 @@ ONLY=""
 ASSUME_YES=0
 SKIP_MCP=0
 
-PARALLEL_URL="https://mcp.parallel.ai/mcp"
 TREG_URL="https://treg.to/mcp/"
 DEEPWIKI_URL="https://mcp.deepwiki.com/mcp"
 
@@ -154,6 +153,7 @@ else
   curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$REF" | tar -xz -C "$TMP"
   SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)"
 fi
+command -v python3 >/dev/null 2>&1 || warn "python3 was not found. Research Agent needs Python 3.9 or newer."
 trap '[ -n "$CLEANUP" ] && rm -rf "$CLEANUP"' EXIT
 [ -f "$SRC/install.sh" ] || { err "Could not find the repo contents at $SRC"; exit 1; }
 
@@ -172,7 +172,7 @@ run() { # run "<description>" cmd args... ; shows the tool's own error on failur
 }
 
 mcp_prompt() { # mcp_prompt "<tool label>" "<server>"
-  ask "  $1 has no $2 MCP server. Add it now?" y
+  ask "  Optional: add the $2 MCP server to $1 (extra data; needs a sign-in, some calls are paid)?" y
 }
 
 deepwiki_prompt() { # deepwiki_prompt "<tool label>"
@@ -188,17 +188,13 @@ install_claude() {
     claude plugin marketplace remove research-agent >/dev/null 2>&1 || true
   fi
   run "Adding the research-agent marketplace" claude plugin marketplace add "$mp_src" || return 1
-  if ! claude plugin install research-agent@research-agent >"$LOG" 2>&1; then
-    run "Installing the research-agent plugin" claude plugin update research-agent@research-agent || return 1
-  fi
-  ok "Plugin research-agent installed (skill + research-agent, research-verifier, research-judge agents)"
+  run "Installing the research-agent plugin" claude plugin install research-agent@research-agent || return 1
+  # An older copy stays in place after "install", so update it too.
+  run "Updating the research-agent plugin" claude plugin update research-agent@research-agent || return 1
+  ok "Plugin research-agent installed"
 
   if [ "$SKIP_MCP" = 0 ]; then
     local list; list="$(claude mcp list 2>/dev/null || true)"
-    if echo "$list" | grep -qi "parallel"; then ok "Parallel MCP found"
-    elif mcp_prompt "Claude Code" "Parallel"; then
-      run "Adding Parallel" claude mcp add --scope user --transport http parallel "$PARALLEL_URL" && ok "Parallel MCP added"
-    else warn "Skipped Parallel (required for research)"; fi
     if echo "$list" | grep -qi "treg"; then ok "Treg MCP found"
     elif mcp_prompt "Claude Code" "Treg"; then
       run "Adding Treg" claude mcp add --scope user --transport http treg "$TREG_URL" && ok "Treg MCP added"
@@ -216,19 +212,14 @@ install_claude() {
 install_codex() {
   step "Codex"
   local home="${CODEX_HOME:-$HOME/.codex}"
-  mkdir -p "$home/skills" "$home/agents" || return 1
+  mkdir -p "$home/skills" || return 1
   rm -rf "$home/skills/research-agent"
   run "Copying the Codex skill" cp -R "$SRC/codex/skills/research-agent" "$home/skills/research-agent" || return 1
-  run "Copying the Codex agents" cp "$SRC/codex/agents/research_verifier.toml" "$SRC/codex/agents/research_judge.toml" "$home/agents/" || return 1
+  rm -f "$home/agents/research_verifier.toml" "$home/agents/research_judge.toml"   # used by 1.x only
   ok "Skill installed to $home/skills/research-agent"
-  ok "Agents installed to $home/agents (research_verifier, research_judge)"
 
   if [ "$SKIP_MCP" = 0 ]; then
     local list; list="$(codex mcp list 2>/dev/null || true)"
-    if echo "$list" | grep -qi "parallel"; then ok "Parallel MCP found"
-    elif mcp_prompt "Codex" "Parallel"; then
-      run "Adding Parallel" codex mcp add parallel --url "$PARALLEL_URL" && ok "Parallel MCP added"
-    else warn "Skipped Parallel (required for research)"; fi
     if echo "$list" | grep -qi "treg"; then ok "Treg MCP found"
     elif mcp_prompt "Codex" "Treg"; then
       say "  A browser window opens for the Treg sign-in…"
@@ -249,14 +240,10 @@ install_antigravity() {
   run "Installing the Antigravity plugin" agy plugin install "$SRC/antigravity" || return 1
   mkdir -p "$HOME/.gemini/config/agents"
   cp "$SRC/antigravity/agents/research-agent.md" "$HOME/.gemini/config/agents/research-agent.md" || return 1
-  ok "Plugin research-agent installed (skill + 3 agents); main agent added to Custom Agents"
+  ok "Plugin research-agent installed; main agent added to Custom Agents"
 
   if [ "$SKIP_MCP" = 0 ]; then
     local list; list="$(agy mcp list 2>/dev/null || true; agy plugin list 2>/dev/null || true)"
-    if echo "$list" | grep -qi "parallel"; then ok "Parallel found"
-    elif mcp_prompt "Antigravity" "Parallel"; then
-      run "Adding Parallel" agy mcp add -t http parallel "$PARALLEL_URL" && ok "Parallel MCP added"
-    else warn "Skipped Parallel (required for research)"; fi
     if echo "$list" | grep -qi "treg"; then ok "Treg MCP found"
     elif mcp_prompt "Antigravity" "Treg"; then
       run "Adding Treg" agy mcp add -t http treg "$TREG_URL" && ok "Treg MCP added"

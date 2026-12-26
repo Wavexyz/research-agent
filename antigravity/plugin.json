@@ -2,9 +2,9 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "research-agent",
   "displayName": "Research Agent",
-  "version": "1.1.0",
+  "version": "2.1.0",
   "logo": "assets/logo.svg",
-  "description": "Plan-first deep research on Parallel and Treg: verifier subagents cut unsupported claims, a Gemini Pro judge gates the final report.",
+  "description": "Researches a question, answers in plain English with links, and checks every linked sentence against the page it cites with a second AI tool.",
   "suggestedPrompts": [
     "Deep-research the current state of open-source browser agents and which ones teams actually ship",
     "Research the competitive landscape for AI meeting notetakers and verify every pricing claim",
@@ -20,7 +20,7 @@
     "verification",
     "parallel",
     "treg",
-    "judge"
+    "citations"
   ],
   "homepage": "https://github.com/Wavexyz/research-agent",
   "repository": "https://github.com/Wavexyz/research-agent"

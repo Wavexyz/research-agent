@@ -1,5 +1,5 @@
 name: research-agent
-version: 2.1.0
+version: 2.1.1
 description: >-
   Research agent that searches in parallel, answers in plain English with links, and checks
   every linked sentence against the saved page with a second model before you see it.

@@ -1,19 +1,18 @@
-# Research Agent for Codex
+# Research Agent for Codex (2.1)
 
-A Codex skill plus two custom agents. The easiest install is the one-line installer in the
-[main README](../README.md). To install manually:
+The easiest install is the one-line installer in the [main README](../README.md), which also explains how it works and what leaves your computer. To install manually:
 
 ```bash
 git clone https://github.com/Wavexyz/research-agent && cd research-agent
-cp -R codex/skills/research-agent ~/.codex/skills/
-cp codex/agents/*.toml ~/.codex/agents/
-codex mcp add parallel --url https://mcp.parallel.ai/mcp
-codex mcp add treg --url https://treg.to/mcp/   # opens the Treg sign-in in your browser
-codex mcp add deepwiki --url https://mcp.deepwiki.com/mcp   # optional: GitHub repo research
+mkdir -p ~/.codex/skills && cp -R codex/skills/research-agent ~/.codex/skills/
 ```
 
-Use it: in `codex`, type `$research-agent <question>`, or ask for deep research.
+Use it:
 
-- `skills/research-agent/`: the pipeline (plan → run → verify → cut → redraft gaps → compile → judge).
-- `agents/research_verifier.toml`: verification subagent, one per track, run in parallel.
-- `agents/research_judge.toml`: judge subagent (fresh context, high reasoning effort), PASS at ≥ 8.0.
+- In `codex`, type `$research-agent <question>`, or ask for deep research. Codex asks to run the research command outside its sandbox, because it needs internet access.
+
+What's inside:
+
+- `skills/research-agent`: the steps, reference guides and scripts.
+
+The files in `skills/research-agent` are built from `shared/`; edit them there and run `python3 scripts/build.py`.

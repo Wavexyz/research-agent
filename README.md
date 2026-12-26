@@ -4,10 +4,7 @@
 
 Works in **Claude Code**, **Codex**, **Google Antigravity** and **Hermes Agent**.
 
-There are two versions:
-
-- **Hermes: 2.1, the newest.** Saves every page it reads, has a second model compare each linked sentence with the saved page, and sends you that exact checked text. See [hermes/README.md](hermes/README.md).
-- **Claude Code, Codex and Antigravity: 1.x.** Plan first, then verifier subagents, then a judge. Version 2 relies on Hermes features and has not been ported.
+All four use the same research and checking code. They differ in how the finished report reaches you (see [How it works](#how-it-works)).
 
 ## Install
 
@@ -20,21 +17,27 @@ The installer:
 1. Detects which of Claude Code, Codex, Antigravity and Hermes you have.
 2. Asks where to install it (one, several, or all).
 3. Installs the agent into each one.
-4. Checks for the Parallel and Treg MCP servers and offers to add any that are missing, plus the optional DeepWiki server for GitHub research.
-5. Prints the next steps for each tool (usually one sign-in for Treg).
+4. Offers to add two optional MCP servers, Treg and DeepWiki.
+5. Prints the next steps for each tool.
 
 Skip the menu with `--all` or `--only claude,codex,antigravity,hermes`. Run with `--help` for every option.
 
 ## Before you start
 
-You need two MCP servers. The installer offers to add both.
+- **Python 3.9 or newer.** Nothing to `pip install`.
+- **Web search works out of the box** through [Parallel](https://parallel.ai), free and with no account. The free tier has an hourly limit; a few long reports in an hour can reach it. Then the agent uses its tool's own web search and loads pages directly. To lift the limit, save a Parallel API key (calls are then billed to your Parallel account):
+  ```bash
+  mkdir -p ~/.config/research-agent && echo "YOUR_KEY" > ~/.config/research-agent/parallel_api_key && chmod 600 ~/.config/research-agent/parallel_api_key
+  ```
+  In Hermes, set `PARALLEL_API_KEY` in the profile's `.env` instead.
+- **A second AI tool makes the check stronger.** If you have more than one of Claude Code, Codex and Antigravity installed and signed in, one checks the other's work. With only one, a fresh session of the same tool does it, which is weaker. Set `RESEARCH_AGENT_CHECKER=claude` (or `codex`, `agy`) to choose. In Hermes, the check uses another signed-in provider.
 
-- **[Parallel](https://parallel.ai)**: web search and page fetching. Free with no account: `https://mcp.parallel.ai/mcp`.
-- **[Treg](https://treg.to)**: 4,400+ data APIs (SEO, people and company lookups, Reddit/X, scraping) through one account: `https://treg.to/mcp/`. Paid per call from a prepaid balance; new accounts get $1 of credit. Searching the catalog and checking prices is free.
+**What leaves your computer:** search queries go to Parallel. The report and excerpts of the pages it cites go to the AI tool that does the check, and use that plan's allowance. If your questions are confidential, keep that in mind.
 
-Optional:
+Optional extras:
 
-- **[DeepWiki](https://deepwiki.com)**: answers questions about public GitHub repositories (architecture, APIs, config options). Free, no sign-in: `https://mcp.deepwiki.com/mcp`. The agent uses it only when a question is about a specific repo, and still confirms each claim against the repo itself.
+- **[Treg](https://treg.to)**: 4,400+ data APIs (SEO, people and company lookups, Reddit/X, scraping) through one account. Paid per call from a prepaid balance.
+- **[DeepWiki](https://deepwiki.com)**: answers questions about public GitHub repositories. Free, no sign-in.
 
 ## Use it
 
@@ -45,42 +48,27 @@ Optional:
 
 Example: *"Deep-research the competitive landscape for AI meeting notetakers and verify every pricing claim."*
 
-In Claude Code, Codex and Antigravity, each run writes its working files to `research/<topic>/` in your current folder:
+The first time, your tool may ask permission to run the research command:
 
-- `plan.md`: the question, research tracks, tool plan and budget.
-- `raw/`: condensed findings from each research pass.
-- `verifications/`: the verifiers' verdict on each claim.
-- `ledger.md`: only the claims that were verified, with source, date and quote.
-- `cut.md`: everything that was thrown out, and why.
-- `report.md`: the final brief, written only from the ledger.
-- `judge/`: the judge's scorecard for each round.
+- **Codex:** the command needs internet access, so Codex asks to run it outside its sandbox. Its automatic reviewer sometimes refuses to send a business question to an outside search service; approve it yourself if you are fine with that.
+- **Antigravity:** allow `python3 .../research-agent/scripts/research.py` when asked. In our tests with Gemini, full reports took 7 to 16 minutes there, against 2 to 6 minutes in the other tools.
 
-In Hermes, saved pages and the report are in `workspace/<topic>/` inside the profile folder.
+Files are saved in `research/<topic>/` in your current folder (Hermes: `workspace/<topic>/` in the profile folder): `sources/` has every page it read, `reply.md` is the final checked report.
 
 ## How it works
 
-### Hermes (2.1)
-
 1. **Gather:** runs all searches and page loads in parallel and saves the full pages.
 2. **Draft:** writes the answer first, in plain English, with the source linked in the sentence it supports.
-3. **Check:** a model from another provider compares every linked sentence with the saved page, and reviews the report as a skeptical reader.
+3. **Check:** a second model compares every linked sentence with the saved page, and reviews the report as a skeptical reader.
 4. **Fix:** corrects what was flagged and re-checks the changed lines.
-5. **Deliver:** a small plugin sends the checked text itself. If a page could not be opened, the report says so.
+5. **Deliver:** you get the checked text. If a cited page could not be opened, the report says so.
 
-### Claude Code, Codex and Antigravity (1.x)
+The check confirms that a page says what the report claims. It cannot tell you that the page itself is right, so open the source before acting on anything important.
 
-1. **Plan:** writes the question, 2–5 research tracks, the cheapest tool for each, and a call and spend budget. Nothing runs before the plan exists.
-2. **Research:** runs only the planned searches and fetches, and opens the original source for every claim that matters.
-3. **Verify:** one verifier subagent per track, running in parallel, re-opens each source and marks every claim as verified (with a quote), rejected (with a reason), or a gap.
-4. **Cut:** rejected claims go to `cut.md`; only verified claims go to `ledger.md`.
-5. **Fill gaps:** a targeted re-search with fresh queries, only for the gaps. At most 3 passes.
-6. **Write:** compiles the report from the ledger only.
-7. **Judge:** a separate judge with a fresh context scores the report from 0 to 10 and spot-checks the key sources. Below 8.0, or any critical defect, sends it back to step 5. At most 3 judge rounds.
+**How the report reaches you:**
 
-**Judge model in each tool:**
-- Claude Code: Opus subagent.
-- Codex: subagent at high reasoning effort.
-- Antigravity: Gemini Pro subagent.
+- **Hermes and Claude Code:** a small hook puts the checked file itself on screen, so no wording can change after the check.
+- **Codex and Antigravity:** neither lets a plugin replace a reply, so the model copies the checked text out. The reply ends with the path of the checked file, in case you want to compare.
 
 **Safety rules built in:**
 - Treg is used for read-only data only. The agent never calls endpoints that post, send or change anything.
@@ -95,25 +83,16 @@ If you'd rather not run the script:
   ```bash
   claude plugin marketplace add Wavexyz/research-agent
   claude plugin install research-agent@research-agent
-  claude mcp add --scope user --transport http parallel https://mcp.parallel.ai/mcp
-  claude mcp add --scope user --transport http treg https://treg.to/mcp/   # then /mcp → treg → Authenticate
-  claude mcp add --scope user --transport http deepwiki https://mcp.deepwiki.com/mcp   # optional
   ```
 - **Codex**
   ```bash
   git clone https://github.com/Wavexyz/research-agent && cd research-agent
-  cp -R codex/skills/research-agent ~/.codex/skills/ && cp codex/agents/*.toml ~/.codex/agents/
-  codex mcp add parallel --url https://mcp.parallel.ai/mcp
-  codex mcp add treg --url https://treg.to/mcp/      # opens the Treg sign-in
-  codex mcp add deepwiki --url https://mcp.deepwiki.com/mcp   # optional
+  mkdir -p ~/.codex/skills && cp -R codex/skills/research-agent ~/.codex/skills/
   ```
 - **Antigravity**
   ```bash
   git clone https://github.com/Wavexyz/research-agent && cd research-agent
   agy plugin install ./antigravity
-  agy mcp add -t http parallel https://mcp.parallel.ai/mcp   # or install "Parallel" from the Marketplace
-  agy mcp add -t http treg https://treg.to/mcp/              # then Plugins → MCP Servers → treg → Authenticate
-  agy mcp add -t http deepwiki https://mcp.deepwiki.com/mcp  # optional
   ```
 - **Hermes**
   ```bash
@@ -127,15 +106,17 @@ If you'd rather not run the script:
 ## Repository layout
 
 - `install.sh`: the installer.
-- `shared/references/`: the source of truth for the routing guide, verifier contract, judge rubric and report template. Run `scripts/sync-shared.sh` after editing to copy them into the Claude Code, Codex and Antigravity packages.
-- `claude-code/`: Claude Code plugin (skill + 3 agents). The marketplace manifest is in `.claude-plugin/` at the repo root.
-- `codex/`: Codex skill and custom agents (`research_verifier`, `research_judge`).
-- `antigravity/`: Antigravity plugin (skill + 3 agents).
-- `hermes/`: Hermes profile distribution (persona, config, skill with its scripts, the `checked-report` plugin, tests).
+- `shared/`: the source of truth: scripts, reference guides and the skill template. After editing, run `python3 scripts/build.py` to rebuild every package.
+- `claude-code/`: Claude Code plugin (skill, main agent, display hook). The marketplace manifest is in `.claude-plugin/` at the repo root.
+- `codex/`: Codex skill.
+- `antigravity/`: Antigravity plugin (skill, main agent).
+- `hermes/`: Hermes profile distribution (persona, config, skill with its scripts, the `checked-report` plugin) and the offline tests.
 
 ## Updating
 
 Re-run the install command. It replaces the installed files with the latest version and leaves your MCP sign-ins alone. On Hermes it also resets the profile's `config.yaml`, so pick your model again.
+
+Coming from 1.x: the plan, verifier and judge stages are gone, and so are the `plan.md`, `ledger.md` and `judge/` files. Old `research/` folders are left as they are.
 
 ## License
 

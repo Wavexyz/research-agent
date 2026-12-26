@@ -27,7 +27,10 @@ import tempfile
 import time
 from pathlib import Path
 
-# (provider, checker model). First entry from another family than the primary
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import backend  # noqa: E402
+
+# Hermes only (elsewhere: backend.CLIS). (provider, checker model). First entry from another family than the primary
 # wins; the next ones are fallbacks if a call fails.
 CHECKERS = [
     ("anthropic", "claude-sonnet-5-5"),   # 24/26 planted errors, fastest
@@ -53,7 +56,7 @@ BATCH = 8
 MAX_PROMPT = 110_000  # one argv string is capped at 128 KiB on Linux
 
 _own = Path(__file__).resolve().parents[min(4, len(Path(__file__).resolve().parents) - 1)]  # <home>/skills/<cat>/<skill>/scripts
-HOME = _own if (_own / "config.yaml").is_file() else Path(os.environ.get("HERMES_HOME", "~/.hermes")).expanduser()
+HOME = _own if backend.HOST == "hermes" and (_own / "config.yaml").is_file() else Path(os.environ.get("HERMES_HOME", "~/.hermes")).expanduser()
 
 
 # ---------------------------------------------------------------- text helpers
@@ -265,6 +268,15 @@ USAGE = {"calls": 0, "in": 0, "out": 0}
 
 def ask(prompt: str, models: list[tuple[str, str]], timeout: int, reasoning: str) -> tuple[dict, str]:
     err = ""
+    if backend.HOST != "hermes":
+        for cmd, model in models:
+            try:
+                text = backend.ask_cli(cmd, model, prompt, timeout)
+                USAGE["calls"] += 1
+                return json.JSONDecoder().raw_decode(text[text.find("{"):])[0], f"{cmd}/{model or 'default'}"
+            except (subprocess.TimeoutExpired, ValueError, OSError) as e:
+                err += f"{cmd}/{model or 'default'}: {str(e)[:200]}; "
+        raise RuntimeError(err or "no claude, codex or agy command found to run the check")
     for prov, model in models:
         with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
             uf = tf.name
@@ -356,6 +368,8 @@ def main() -> int:
     models = [tuple(a.model.split(":", 1))] if a.model else [c for c in CHECKERS if family(*c) != fam]
     if not a.model and all(own):
         models.append(own)      # only one provider signed in: a fresh look by the same model beats no check
+    if backend.HOST != "hermes" and not a.model:
+        models = backend.checkers(fam)
 
     claims, uncited = parse(report)
     if not claims:
@@ -461,9 +475,10 @@ def main() -> int:
                                       "flagged": [{"key": c["key"], "claim": c["text"], "urls": c["urls"], **c["result"]} for c in bad]},
                                      indent=1, ensure_ascii=False))
 
+    weak = used == "/".join(own) if backend.HOST == "hermes" else backend.MAKER.get(used.split("/")[0]) == fam
     print(f"{summary['ok']}/{len(claims)} sentences checked against their source · {len(bad)} to fix · "
           f"{summary['seconds']}s · {used}"
-          f"{' (same model as the author: weaker check)' if used == '/'.join(own) and not a.model else ''}")
+          f"{' (same model as the author: weaker check)' if weak and not a.model else ''}")
     for c in bad:
         r = c["result"]
         print(f"\n[{r['verdict'].upper()}] {c['text'][:260]}\n  problem: {r['problem']}")

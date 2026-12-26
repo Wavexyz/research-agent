@@ -4,14 +4,14 @@
     "name": "Dan Berbec (Ordio Labs)"
   },
   "metadata": {
-    "description": "Research Agent: plan-first deep research with verification subagents and a judge gate.",
-    "version": "1.1.0"
+    "description": "Researches a question, answers in plain English with links, and checks every linked sentence against the page it cites with a second AI tool.",
+    "version": "2.1.0"
   },
   "plugins": [
     {
       "name": "research-agent",
       "source": "./claude-code",
-      "description": "Plan-first deep research with verifier subagents and an Opus judge gate. Requires Parallel and Treg MCP servers."
+      "description": "Researches a question, answers in plain English with links, and checks every linked sentence against the page it cites with a second AI tool."
     }
   ]
 }

@@ -1,4 +1,4 @@
-"""Research in four calls. Runs inside `execute_code` (uses web_search / web_extract from hermes_tools).
+"""Research in four calls. In Hermes: import inside `execute_code`. Elsewhere: run as a command, see main().
 
 gather(W, questions, ask="user request", me="your provider")  search + open + save pages, print the matching passages
 find(W, "words", "other words")           re-read saved pages, no web call (url="part of address": longer sections of that page)
@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import backend  # noqa: E402
 import check_report  # noqa: E402
 from check_report import absences, clean_url, norm_url, split_chunks, tokens, words  # noqa: E402
 
@@ -68,7 +69,7 @@ def _top(chunks: list[str], want: list[str], k: int, size: int) -> list[tuple[fl
 
 def _save(work: Path, urls: list[str]) -> dict[str, str]:
     """Open pages in parallel, save them under sources/, return {page: reason} for those that failed."""
-    from hermes_tools import web_extract
+    web_extract = backend.web_extract
 
     def extract(batch: list[str]) -> list[dict]:
         try:
@@ -84,7 +85,8 @@ def _save(work: Path, urls: list[str]) -> dict[str, str]:
 
     idx_path, index = _index(work)
     ex = ThreadPoolExecutor(8)
-    batches = [urls[i:i + 3] for i in range(0, len(urls), 3)]
+    step = 3 if backend.HOST == "hermes" else 8     # elsewhere every call counts towards a free hourly limit
+    batches = [urls[i:i + step] for i in range(0, len(urls), step)]
     futures = [ex.submit(extract, b) for b in batches]
     done, _ = wait(futures, timeout=PAGE_TIMEOUT)
     ex.shutdown(wait=False, cancel_futures=True)
@@ -107,7 +109,7 @@ def _save(work: Path, urls: list[str]) -> dict[str, str]:
 
 def gather(workdir: str, questions: list[dict], ask: str = "", me: str = "", pages: int = 7, per_page: int = 2,
            budget: int = 20_000) -> None:
-    from hermes_tools import web_search
+    web_search = backend.web_search
 
     t0 = time.time()
     work = Path(workdir).expanduser()
@@ -118,11 +120,16 @@ def gather(workdir: str, questions: list[dict], ask: str = "", me: str = "", pag
         (work / "sources" / "written_by").write_text(me, encoding="utf-8")
     have = {norm_url(r["url"]): r for r in index}
 
+    limited: list[str] = []
+
     def search(q: str) -> list[dict]:
         err = ""
         for _ in range(2):
             try:
                 return web_search(q, limit=8)["data"]["web"]
+            except backend.Limit:
+                limited.append(q)
+                return []
             except Exception as e:  # noqa: BLE001 - one failed query must not lose the rest
                 err = str(e)[:120]
         print(f"! search failed: {q} ({err})")
@@ -183,6 +190,10 @@ def gather(workdir: str, questions: list[dict], ask: str = "", me: str = "", pag
                 print(f"  > {p}")
         if rest:
             print("\n  not opened: " + " ; ".join(f"{' '.join((c.get('title') or '').split())[:60]} {c['url'][:140]}" for c in rest))
+    if limited:
+        print(f"\nSEARCH LIMIT: Parallel's free hourly limit is used up. {len(limited)} queries did not run: {' ; '.join(limited)}\n"
+              "Run them with your own web search tool, then `gather` again with the best 3-6 addresses per question as U: lines and no S: lines. "
+              "Pages still load. A free Parallel account key lifts the limit (see the README).")
     print(f"\n[{len(jobs)} searches, {len(need)} pages requested, {len(failed)} failed, "
           f"{len(index)} saved in total, {time.time() - t0:.0f}s]")
 
@@ -246,6 +257,14 @@ def _final(work: Path, text: str) -> None:
         text = (f"{text.rstrip()}\n\n*Not checked against the source: {n} linked sentence{'s' if n > 1 else ''}"
                 f"{f' ({where})' if where else ''}. Open the link before relying on {'them' if n > 1 else 'it'}.*\n")
     (work / "reply.md").write_text(text, encoding="utf-8")
+    path = (work / "reply.md").resolve()
+    if backend.HOST == "claude-code":
+        print(f"\nREADY. Your whole reply is this one line; the user sees the checked report in its place:\n"
+              f"Full checked report: [reply.md]({path})")
+        return
+    if backend.HOST != "hermes":
+        print(f"\nREADY. This is the final report. Send it to the user as it is, links included.\n\n{text.strip()}\n\nChecked copy: {path}")
+        return
     print(f"\nREADY. Your whole reply is this one line; it is replaced by the checked report:\n[[send-report:{work}]]")
 
 
@@ -262,7 +281,7 @@ def draft(workdir: str, text: str, size: str = "standard") -> None:
               "If not, one `gather` with `site:` queries before you send it:")
         for s in gone[:6]:
             print(f"  - {s[:180]}")
-        print("  Then `fix(W, [...])`; `fix(W, [])` if nothing changes.")
+        print("  Then send a `fix`, with no edits if nothing changes.")
     _length(work, text)
     if code == 0 and not gone:
         _final(work, text)
@@ -300,8 +319,108 @@ def fix(workdir: str, edits: list[tuple[str, str]], keep: list[str] | tuple = ()
     left = _state(work).get("summary", {}).get("flagged", 0)
     if done < MAX_FIX and code != 1 and (left or skipped):
         print(f"\nNOT READY: {left} flagged sentence(s), {skipped} skipped edit(s). Send one more `fix`: correct or cut each, "
-              "or pass its opening words in keep=[...] if the page clearly supports it.")
+              "or keep it by its opening words if the page clearly supports it.")
         return
     if left:
         print(f"\n{left} sentence(s) are still flagged after {done} fixes. If a flag is right, cut the sentence with one last `fix`.")
     _final(work, text)
+
+
+def _parse_gather(raw: str) -> tuple[str, str, list[dict]]:
+    """ASK: / ME: / Q: / S: (search) / U: (page address) lines. A line without a label continues the one before."""
+    ask, me, qs, last = "", "", [], ""
+    for line in raw.splitlines():
+        m = re.match(r"\s*(ASK|ME|Q|S|U):\s*(.*)$", line)
+        key, val = m.groups() if m else ("", line.strip())
+        if not m:
+            if last == "ASK" and val:
+                ask += "\n" + val
+            elif last == "Q" and val:
+                qs[-1]["q"] += " " + val
+            continue
+        last = key
+        if key == "ASK":
+            ask = val
+        elif key == "ME":
+            me = val.lower()
+        elif key == "Q":
+            qs.append({"q": val, "search": [], "urls": []})
+        elif val and qs:
+            qs[-1]["search" if key == "S" else "urls"].append(val)
+    return ask, me, [q for q in qs if q["search"] or q["urls"]]
+
+
+def _parse_fix(raw: str) -> tuple[list[tuple[str, str]], list[str]]:
+    edits = [(a.strip("\n"), b.strip("\n")) for a, b in
+             re.findall(r"^<<<<[^\n]*\n(.*?)^====[^\n]*\n(.*?)^>>>>", raw, re.M | re.S)]
+    rest = re.sub(r"^<<<<.*?^>>>>[^\n]*", "", raw, flags=re.M | re.S)
+    return edits, [k.strip() for k in re.findall(r"^KEEP:(.+)$", rest, re.M)]
+
+
+def _whole_input(work: Path, cmd: str, raw: str, more: bool) -> str:
+    """Join input sent in parts (--more). Claude Code refuses shell commands over about 10,000 characters."""
+    part = work / f"{cmd}.part"
+    raw = (part.read_text(encoding="utf-8") if part.is_file() else "") + raw
+    if more:
+        work.mkdir(parents=True, exist_ok=True)
+        part.write_text(raw, encoding="utf-8")
+    else:
+        part.unlink(missing_ok=True)
+    return raw
+
+
+def main() -> int:
+    """Command line for tools without a Python session. Input comes on stdin (a heredoc), as plain text:
+    JSON there trips Claude Code's shell safety check."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="research.py")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, text in (("gather", "stdin: ASK:, ME:, then Q: / S: / U: lines"), ("find", "search the saved pages"),
+                       ("draft", "stdin: the report in Markdown"), ("fix", "stdin: <<<< old ==== new >>>> blocks and KEEP: lines")):
+        s = sub.add_parser(name, help=text)
+        s.add_argument("workdir")
+        if name != "find":
+            s.add_argument("--more", action="store_true", help="save this part of a long input and wait for the rest")
+        if name == "find":
+            s.add_argument("queries", nargs="+")
+            s.add_argument("--url", action="append")
+        if name == "draft":
+            s.add_argument("--size", choices=list(TARGET), default="standard")
+    g = sub.add_parser("guide", help="print a reference guide")
+    g.add_argument("name")
+    a = ap.parse_args()
+    if a.cmd == "guide":
+        folder = Path(__file__).resolve().parents[1] / "references"
+        f = folder / (Path(a.name).stem + ".md")
+        print(f.read_text(encoding="utf-8") if f.is_file() else "Guides: " + ", ".join(sorted(p.stem for p in folder.glob("*.md"))))
+        return 0
+    if a.cmd == "find":
+        for u in a.url or [""]:
+            find(a.workdir, *a.queries, url=u)
+        return 0
+    raw = _whole_input(Path(a.workdir), a.cmd, sys.stdin.read(), a.more)
+    if a.more:
+        print("Part saved, nothing has run yet. Send the next part; leave out --more on the last one.")
+        return 0
+    if a.cmd == "gather":
+        ask, me, questions = _parse_gather(raw)
+        if not questions:
+            print("Nothing to search. Give at least one Q: line followed by S: lines.")
+            return 1
+        gather(a.workdir, questions, ask=ask, me=me)
+    elif a.cmd == "draft":
+        if len(raw.split()) < 20:
+            print("No report on stdin. Use: research.py draft <workdir> <<'REPORT' ... REPORT")
+            return 1
+        draft(a.workdir, raw, a.size)
+    else:
+        edits, keep = _parse_fix(raw)
+        if raw.count("<<<<") != len(edits):
+            print("Could not read the edits. Put <<<<, ==== and >>>> each on a line of their own.")
+            return 1
+        fix(a.workdir, edits, keep=keep)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
